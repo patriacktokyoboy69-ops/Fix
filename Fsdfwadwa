@@ -1,0 +1,276 @@
+
+
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+-- 🔒 ปลอดภัย: แก้ ... ด้วย args + unpack
+local function safeFire(remote, ...)
+	local args = { ... }
+	local success, err = pcall(function()
+		remote:FireServer(unpack(args))
+	end)
+	if success then
+		print("✅ Fired:", remote.Name)
+	else
+		warn("❌ Fire failed:", remote.Name, err)
+	end
+end
+
+local function safeInvoke(remote, ...)
+	local args = { ... }
+	local success, result = pcall(function()
+		return remote:InvokeServer(unpack(args))
+	end)
+	if success then
+		print("✅ Invoke:", remote.Name, result)
+	else
+		warn("❌ Invoke failed:", remote.Name, result)
+	end
+	return result
+end
+
+-- 🥚 เควส 1: Interact ไข่
+local function completeEggTutorial()
+	safeFire(Remotes.PostTutorialStageRemote, "InteractWithEgg")
+	safeInvoke(Remotes.ReplicateItemRemote, {
+		Name = "Tutorial",
+		Category = "Eggs"
+	}, "Model")
+	safeFire(Remotes.PostTutorialStageRemote, "CompleteEggNestInteraction")
+	safeInvoke(Remotes.SetTutorialStageRemote, "HatchingEggs")
+end
+
+-- 🔍 หา Incubator ของผู้เล่น
+local function getPlayerIncubator()
+	local PlotsFolder = workspace:WaitForChild("Interactions"):WaitForChild("Plots"):WaitForChild("Plots")
+	local plotName = LocalPlayer.Name .. "_Plot"
+	local playerPlot = PlotsFolder:FindFirstChild(plotName)
+
+	if playerPlot then
+		local base = playerPlot:FindFirstChild("Base")
+		if base then
+			local buildings = base:FindFirstChild("Buildings")
+			if buildings then
+				local incubator = buildings:FindFirstChild("Incubator")
+				if incubator then
+					return incubator
+				end
+			end
+		end
+	end
+
+	warn("❌ ไม่พบ Incubator จาก plot: " .. plotName)
+	return nil
+end
+
+-- 🧪 เควส 2: Incubator Tutorial
+local function completeIncubatorTutorial()
+	local incubator = getPlayerIncubator()
+	if not incubator then return end
+
+	safeFire(Remotes.PostTutorialStageRemote, "InteractWithIncubator")
+
+	local result1 = safeInvoke(incubator.IncubateRemote, "Tutorial")
+	print("✅ Step 2: Incubate →", result1)
+
+	safeFire(Remotes.PostTutorialStageRemote, "PlaceEggInIncubator")
+
+	local result2 = safeInvoke(incubator.ClaimRemote)
+	print("✅ Step 4: Claim →", result2)
+
+	safeFire(Remotes.PostTutorialStageRemote, "ClaimEgg")
+
+	safeInvoke(Remotes.SetTutorialStageRemote, "GrowingDragon")
+
+	safeInvoke(Remotes.EquipDragonRemote, "1")
+end
+local function getFirstOwnedDragonId()
+	local dragonsData = LocalPlayer:FindFirstChild("DragonsData") or LocalPlayer:FindFirstChild("OwnedDragons")
+	if not dragonsData then
+		warn("❌ ไม่พบ DragonsData หรือ OwnedDragons")
+		return nil
+	end
+
+	for _, dragon in ipairs(dragonsData:GetChildren()) do
+		if dragon:IsA("Folder") or dragon:IsA("Model") then
+			return dragon.Name -- ใช้ชื่อเป็น ID
+		end
+	end
+
+	warn("❌ ไม่พบมังกรใน DragonsData")
+	return nil
+end
+-- ✅ Step 7: Equip มังกรตัวแรกที่มี
+local firstDragonId = getFirstOwnedDragonId()
+if firstDragonId then
+	local result4 = safeInvoke(Remotes.EquipDragonRemote, firstDragonId)
+	print("✅ Step 7: EquipDragon → Dragon ID", firstDragonId, result4)
+else
+	warn("❌ ไม่พบมังกรที่จะ Equip")
+end
+
+local function completeFlyingTutorialStage()
+    local character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+    local dragonsFolder = character:WaitForChild("Dragons", 5)
+
+    if not dragonsFolder then
+        warn("❌ ไม่พบ Dragons folder ใน character")
+        return
+    end
+
+    local dragon = dragonsFolder:FindFirstChild("1")
+    if not dragon then
+        warn("❌ ไม่พบมังกรตัวที่มี ID = '1'")
+        return
+    end
+
+    -- 🐉 เริ่มบิน
+    safeFire(dragon.Remotes.FlyingRemote, true)
+    safeFire(Remotes.PostTutorialStageRemote, "FlyDragon")
+
+    -- 🌀 ห่วงบิน 1
+    safeFire(Remotes.RidingRingTouchedRemote, "Tutorial")
+    safeFire(Remotes.PostTutorialStageRemote, "FlyThroughRing1")
+
+    -- 📍 Set Plot
+    safeFire(LocalPlayer.Remotes.SetCurrentPlotRemote)
+    safeFire(Remotes.SetPlotThemeRemote, "")
+
+    -- 🌀 ห่วงบิน 2
+    safeFire(Remotes.RidingRingTouchedRemote, "Tutorial")
+    safeFire(Remotes.PostTutorialStageRemote, "FlyThroughRing2")
+
+    -- 🌌 ใส่ Theme
+    safeInvoke(Remotes.ReplicateItemRemote, {
+        Name = "DefaultPlotTheme",
+        Category = "PlotThemes"
+    }, "Atmosphere")
+
+    safeInvoke(Remotes.ReplicateItemRemote, {
+        Name = "DefaultPlotTheme",
+        Category = "PlotThemes"
+    }, "Sky")
+
+    safeInvoke(Remotes.ReplicateItemRemote, {
+        Name = "DefaultPlotTheme",
+        Category = "PlotThemes"
+    }, "Atmosphere")
+
+    -- 🌀 ห่วงบิน 3
+    safeFire(Remotes.RidingRingTouchedRemote, "Tutorial")
+    safeFire(Remotes.PostTutorialStageRemote, "FlyThroughRing3")
+
+    -- 🎯 โจมตีเป้าหมาย
+    safeFire(Remotes.PostTutorialStageRemote, "GotCloseToTarget")
+    safeFire(Remotes.PostTutorialStageRemote, "StartedFireBreath")
+    safeFire(Remotes.PostTutorialStageRemote, "DestroyTarget1")
+    safeFire(Remotes.PostTutorialStageRemote, "DestroyTarget2")
+    safeFire(Remotes.PostTutorialStageRemote, "DestroyTarget3")
+
+    -- 🥚 ค้นพบรัง
+    safeFire(Remotes.PoppedDiscoverIndicatorRemote, "EggNest", "Tutorial")
+    safeFire(Remotes.PostTutorialStageRemote, "InteractWithEgg2")
+    safeFire(Remotes.PostTutorialStageRemote, "CompleteEggNestInteraction2")
+
+    -- 🚪 จบโลก
+    safeInvoke(Remotes.SetTutorialStageRemote, "NextWorld")
+
+    -- 🧬 CoBreed Egg
+    safeInvoke(Remotes.ReplicateItemRemote, {
+        Name = "CoBreed",
+        Category = "Eggs"
+    }, "Model")
+end
+
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+local function completeGrowDragonTutorial()
+	-- 🔹 Step 1: เปิดเมนู Interact กับมังกร
+	Remotes.PostTutorialStageRemote:FireServer("OpenInteractMenuWithDragon")
+
+
+	-- 🔹 Step 2: เติบโตมังกร ID = "1"
+	local result1 = Remotes.GrowDragonRemote:InvokeServer("1")
+
+
+	-- 🔹 Step 3: แจ้งว่าฟังก์ชัน Grow เสร็จแล้ว
+	Remotes.PostTutorialStageRemote:FireServer("GrowDragon")
+
+
+	-- 🔹 Step 4: แจ้งว่าขี่มังกรแล้ว
+	Remotes.PostTutorialStageRemote:FireServer("RideDragon")
+	
+
+	-- 🔹 Step 5: เปลี่ยน Stage เป็น "SkillsIntroduction"
+	local result2 = Remotes.SetTutorialStageRemote:InvokeServer("SkillsIntroduction")
+	
+
+	-- 🔹 Step 6: Equip มังกร ID = "1" (อีกครั้งเพื่อความชัวร์)
+	local result3 = Remotes.EquipDragonRemote:InvokeServer("1")
+
+end
+
+-- ✅ เรียกใช้งาน
+completeGrowDragonTutorial()
+
+-- 🧪 เควส 4: Incubator รอบ 2
+local function completeSecondIncubatorTutorial()
+	local incubator = getPlayerIncubator()
+	if not incubator then return end
+
+	safeInvoke(Remotes.GetTeleportRemote, "Plot", LocalPlayer.Name .. "_Plot")
+	safeFire(LocalPlayer.Remotes.SetCurrentPlotRemote, LocalPlayer)
+	safeFire(Remotes.SetPlotThemeRemote, "")
+
+	safeFire(Remotes.PostTutorialStageRemote, "InteractWithIncubator2")
+
+	safeInvoke(incubator.IncubateRemote, "TutorialCompleteEgg")
+
+	safeInvoke(Remotes.ReplicateItemRemote, {
+		Name = "TutorialCompleteEgg",
+		Category = "Eggs"
+	}, "Model")
+
+	safeFire(Remotes.PostTutorialStageRemote, "PlaceEggInIncubator2")
+
+	safeInvoke(incubator.ClaimRemote)
+
+	safeFire(Remotes.PostTutorialStageRemote, "ClaimEgg2")
+
+	safeInvoke(Remotes.SetTutorialStageRemote, "Complete")
+
+	safeFire(LocalPlayer.Remotes.SetCurrentPlotRemote)
+	safeFire(Remotes.SetPlotThemeRemote, "")
+end
+
+for i = 1, 5 do
+	print("🔁 เริ่มรอบที่", i)
+	completeEggTutorial()
+	print("1")
+    wait(0.1)
+	completeIncubatorTutorial()
+	print("2")
+wait(0.1)
+	completeGrowDragonTutorial()
+	print("3")
+wait(0.1)
+	completeFlyingTutorialStage()
+	print("4")
+wait(0.1)
+	completeSecondIncubatorTutorial()
+	print("S/F")
+    wait(0.1)
+
+end
+print("S/F")
+wait(3)
+    local args = {
+	3475397644,
+	{}
+}
+game:GetService("ReplicatedStorage"):WaitForChild("Remotes"):WaitForChild("WorldTeleportRemote"):InvokeServer(unpack(args))
